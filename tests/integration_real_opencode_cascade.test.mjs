@@ -87,3 +87,30 @@ test("real opencode: vibeqmax keeps the configured model on a failure follow-up"
     r.cleanup()
   }
 })
+
+test("real opencode: the escalated tier gets the task and the failure, not the cheap tier's transcript", { skip, timeout: 400000 }, async () => {
+  const TASK = "Implement the clock class in clock.cpp so the tests pass"
+  const llm = await startFakeLlm({ reply: (body) => body.model === "cheap-m" ? "CHEAP-TIER-TRANSCRIPT" : "ok" })
+  const r = rig(llm, "vibeultrax")
+  try {
+    const sid = await r.turn(TASK)
+    const first = llm.requests.length
+    await r.turn(FAILURE, sid)
+    const sent = llm.requests.slice(first).filter((q) => q.model === "medium-m")
+    assert.ok(sent.length > 0)
+    for (const q of sent) {
+      const text = JSON.stringify(q.messages)
+      assert.ok(text.includes("clock class in clock.cpp"), "the task is kept")
+      assert.ok(text.includes("was not declared in this scope"), "the failure is kept")
+      assert.ok(!text.includes("CHEAP-TIER-TRANSCRIPT"), "the cheap tier's transcript is not resent")
+    }
+    const second = llm.requests.length
+    await r.turn("thanks, now also add operator== to the clock", sid)
+    const after = llm.requests.slice(second)
+    assert.deepEqual([...new Set(after.map((q) => q.model))], ["cheap-m"])
+    for (const q of after) assert.ok(!JSON.stringify(q.messages).includes("CHEAP-TIER-TRANSCRIPT"))
+  } finally {
+    await llm.close()
+    r.cleanup()
+  }
+})

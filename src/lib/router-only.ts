@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { computeDifficulty } from "../vibeOS-lib/ml-router.js"
 import { getVibeOSHome } from "./state.js"
 import { safeJsonParse } from "../utils/fs-helpers.js"
-import { loadSelection, loadSessionSlot, writeSelection, writeSessionSlot } from "./selection-manager.js"
+import { loadSelection, loadSessionBriefFrom, loadSessionSlot, writeSelection, writeSessionBriefFrom, writeSessionSlot } from "./selection-manager.js"
 
 type Slot = "cheap" | "medium" | "brain"
 const LADDER: Slot[] = ["cheap", "medium", "brain"]
@@ -37,7 +37,8 @@ export function clearlyTrivial(text: string): boolean {
   return d.level === "simple" && d.confidence >= 0.85
 }
 
-type UserMessage = { model?: { providerID?: string; modelID?: string } } | null | undefined
+type UserMessage = { id?: string; model?: { providerID?: string; modelID?: string } } | null | undefined
+type ChatMessage = { info?: { id?: string; role?: string }; parts?: Array<{ type?: string; text?: string; synthetic?: boolean }> }
 
 export function routeUserMessage(sessionID: string | undefined, message: UserMessage, parts: unknown): void {
   if (!sessionID || !message || !message.model || !Array.isArray(parts)) return
@@ -83,9 +84,27 @@ export function routeUltraXUserMessage(sessionID: string | undefined, message: U
   const full = slotModel(slot)
   const i = full.indexOf("/")
   message.model = { ...message.model, providerID: full.slice(0, i), modelID: full.slice(i + 1) }
+  if (prior >= 0 && LADDER.indexOf(slot) > prior && typeof message.id === "string") writeSessionBriefFrom(sessionID, message.id)
   writeSessionSlot(sessionID, slot)
   writeSelection("active_slot", slot)
   return slot
+}
+
+const BRIEF_NOTE = "A cheaper model worked on this task before you. Its attempt is not shown. Its changes are in the files on disk: read the relevant files before editing."
+
+export function briefEscalatedHistory(sessionID: string | undefined, messages: unknown): void {
+  if (!sessionID || !Array.isArray(messages) || !ultraXRoutable()) return
+  const from = loadSessionBriefFrom(sessionID)
+  if (!from) return
+  const list = messages as ChatMessage[]
+  const at = list.findIndex((m) => m?.info?.id === from)
+  const task = list.findIndex((m) => m?.info?.role === "user")
+  if (at <= 0 || task < 0 || task >= at) return
+  const taskParts = (list[task].parts || []).filter((p) => p?.type === "text" && !p?.synthetic)
+  const parts = list[at].parts || []
+  const t = parts.findIndex((p) => p?.type === "text" && typeof p?.text === "string")
+  const failure = t < 0 ? parts : parts.map((p, k) => (k === t ? { ...p, text: `${BRIEF_NOTE}\n\n${p.text}` } : p))
+  list.splice(0, list.length, { ...list[task], parts: taskParts }, { ...list[at], parts: failure }, ...list.slice(at + 1))
 }
 
 function ultraXRoutable(): boolean {
