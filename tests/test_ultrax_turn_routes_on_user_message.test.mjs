@@ -79,3 +79,48 @@ test("routing the turn writes no watched config file", async () => {
   assert.equal(existsSync(join(proj, ".opencode", "opencode.json")), false)
   assert.equal(JSON.parse(readFileSync(TIERS_FILE, "utf8")).selection.active_slot, "cheap")
 })
+
+function history(sid, failureID) {
+  return [
+    { info: { id: `${sid}_u1`, sessionID: sid, role: "user" }, parts: [{ type: "text", text: "implement the clock" }] },
+    { info: { id: `${sid}_a1`, sessionID: sid, role: "assistant" }, parts: [{ type: "text", text: "CHEAP ATTEMPT" }] },
+    { info: { id: failureID, sessionID: sid, role: "user" }, parts: [{ type: "text", text: FAILURE }] },
+  ]
+}
+
+async function sendWithID(sid, id, text) {
+  const message = { id, sessionID: sid, role: "user", agent: "vibe", model: { ...PRO } }
+  await hooks["chat.message"]({ sessionID: sid, agent: "vibe", model: { ...PRO } }, { message, parts: [{ type: "text", text }] })
+}
+
+test("an escalated turn sends the task and the failure, not the cheaper tier's attempt", async () => {
+  setSelection()
+  const sid = "ses_ux_brief_1"
+  await sendWithID(sid, `${sid}_u1`, "implement the clock")
+  await sendWithID(sid, `${sid}_u2`, FAILURE)
+  const output = { messages: history(sid, `${sid}_u2`) }
+  await hooks["experimental.chat.messages.transform"]({}, output)
+  assert.deepEqual(output.messages.map((m) => m.info.id), [`${sid}_u1`, `${sid}_u2`])
+  assert.match(output.messages[1].parts[0].text, /files on disk/)
+  assert.match(output.messages[1].parts[0].text, /was not declared in this scope/)
+})
+
+test("a turn that never escalated keeps its whole history", async () => {
+  setSelection()
+  const sid = "ses_ux_brief_2"
+  await sendWithID(sid, `${sid}_u1`, "implement the clock")
+  await sendWithID(sid, `${sid}_u2`, "also add a reset method")
+  const output = { messages: history(sid, `${sid}_u2`) }
+  await hooks["experimental.chat.messages.transform"]({}, output)
+  assert.equal(output.messages.length, 3)
+})
+
+test("other modes keep the whole history after a failure", async () => {
+  setSelection({ optimization_mode: "vibeqmax" })
+  const sid = "ses_ux_brief_3"
+  await sendWithID(sid, `${sid}_u1`, "implement the clock")
+  await sendWithID(sid, `${sid}_u2`, FAILURE)
+  const output = { messages: history(sid, `${sid}_u2`) }
+  await hooks["experimental.chat.messages.transform"]({}, output)
+  assert.equal(output.messages.length, 3)
+})

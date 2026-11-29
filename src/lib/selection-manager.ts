@@ -172,6 +172,17 @@ export function writeSessionSlot(sid: string, slot: string): boolean {
   })
 }
 
+export function loadSessionBriefFrom(sid: string): string | null {
+  const record = readSessionRecord(sid)
+  return typeof record?.ultrax_brief_from === "string" ? record.ultrax_brief_from : null
+}
+
+export function writeSessionBriefFrom(sid: string, messageID: string): boolean {
+  return writeSessionRecord(sid, (record) => {
+    record.ultrax_brief_from = messageID
+  })
+}
+
 export function loadSessionOptMode(sid: string): string | null {
   const record = readSessionRecord(sid)
   return record?.optimization_mode || null
