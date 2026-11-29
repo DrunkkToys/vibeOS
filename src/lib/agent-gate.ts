@@ -18,6 +18,7 @@ const MAX_TRACKED_SESSIONS = 256
 
 export const VIBE_AGENT_NAMES = ["vibe", "vibe-cheap", "vibe-medium", "vibe-brain"] as const
 
+const OPENCODE_INTERNAL_AGENTS = new Set(["title", "summary", "compaction"])
 const _agentBySession = new Map<string, string>()
 let _lastAgent = ""
 let _everRecorded = false
@@ -33,7 +34,7 @@ export function agentGateDisabled(): boolean {
 
 export function recordSessionAgent(sessionID: string | null | undefined, agent: string | null | undefined): string {
   const value = String(agent || "").trim().toLowerCase()
-  if (!value) return ""
+  if (!value || OPENCODE_INTERNAL_AGENTS.has(value)) return ""
   _everRecorded = true
   _lastAgent = value
   const sid = String(sessionID || "").trim()
