@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url"
 import { tmpdir, homedir } from "node:os"
 import { resolveOpenCodeHomes } from "./lib/opencode-homes.mjs"
 import { installVibeSkill } from "./lib/vibe-skill.mjs"
+import { nextReleaseVersion } from "./lib/release-version.mjs"
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, "..")
@@ -187,14 +188,8 @@ const pkgPath = join(ROOT, "package.json")
 const pkg = JSON.parse(readFileSync(pkgPath, "utf-8"))
 const oldVer = pkg.version
 
-function semverBump(ver, type) {
-  const [major, minor, patch] = ver.split(".").map(Number)
-  if (type === "major") return `${major + 1}.0.0`
-  if (type === "minor") return `${major}.${minor + 1}.0`
-  return `${major}.${minor}.${patch + 1}`
-}
-
-const newVer = semverBump(oldVer, bump)
+const releaseTags = sh("git tag --list 'v*'").split("\n").filter(Boolean)
+const newVer = nextReleaseVersion(oldVer, releaseTags, bump)
 
 // ── BUILD CHANGELOG BLOCK ──────────────────────────────────────
 
