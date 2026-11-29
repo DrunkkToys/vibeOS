@@ -41,6 +41,16 @@ test("a session is gated by the agent OpenCode last reported for it", () => {
   assert.equal(gate.isVibeAgentSession("s-build"), true)
 })
 
+test("OpenCode's internal title, summary and compaction agents do not change a session's agent", () => {
+  freshGate()
+  gate.recordSessionAgent("s-title", "vibe")
+  for (const internal of ["title", "summary", "compaction"]) {
+    gate.recordSessionAgent("s-title", internal)
+    assert.equal(gate.isVibeAgentSession("s-title"), true, internal)
+  }
+  assert.equal(gate.getLastKnownAgent(), "vibe")
+})
+
 test("hosts that never report an agent keep vibeOS running", () => {
   freshGate()
   assert.equal(gate.isVibeAgentSession("unknown-session"), true)
