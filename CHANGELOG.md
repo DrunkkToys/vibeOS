@@ -1,3 +1,13 @@
+## 0.28.3
+- fix: bump from the newest release tag so a rerun does not collide with an existing tag (#594)
+- fix: OpenCode's internal title agent no longer shuts vibeOS off for the first model call (#593)
+- fix: an escalated vibeultrax turn gets the task and the failure, not the cheaper tier's transcript (#592)
+- fix: no orphaned opencode processes from the bench; no crash counting a cache saving (#591)
+- fix: delegated tier work runs on the tier's model (#589)
+- fix: the C++ grader kills a runaway test binary instead of leaving it spinning (#588)
+Merge pull request #587 from DrunkkToys/release/v0.28.1
+
+
 ## 0.28.1
 - fix: fail the release when npm publish fails instead of reporting success (#584)
 - docs: current version in the title; no dev-machine path (#585)
